@@ -42,3 +42,26 @@ def setup(db_path=DEFAULT_DB):
 def get_categories(db_path=DEFAULT_DB):
     with connect(db_path) as conn:
         return conn.execute("SELECT * FROM categories ORDER BY kind DESC, name").fetchall()
+
+
+def add_transaction(category_id, amount_cents, entry_date, note, db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO transactions (category_id, amount_cents, entry_date, note) VALUES (?, ?, ?, ?)",
+            (category_id, amount_cents, entry_date, note)
+        )
+
+
+def recent_transactions(db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        return conn.execute("""
+            SELECT t.id, t.entry_date, t.amount_cents, t.note, c.name AS category, c.kind
+            FROM transactions t
+            JOIN categories c ON c.id = t.category_id
+            ORDER BY t.entry_date DESC, t.id DESC LIMIT 30
+        """).fetchall()
+
+
+def get_category(category_id, db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        return conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,)).fetchone()
