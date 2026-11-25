@@ -65,3 +65,29 @@ def recent_transactions(db_path=DEFAULT_DB):
 def get_category(category_id, db_path=DEFAULT_DB):
     with connect(db_path) as conn:
         return conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,)).fetchone()
+
+
+def setup_goals(db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS goals (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                target_cents INTEGER NOT NULL CHECK(target_cents > 0),
+                deadline TEXT NOT NULL,
+                created_on TEXT NOT NULL
+            );
+        """)
+
+
+def add_goal(name, target_cents, deadline, created_on, db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO goals (name, target_cents, deadline, created_on) VALUES (?, ?, ?, ?)",
+            (name, target_cents, deadline, created_on)
+        )
+
+
+def get_goals(db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        return conn.execute("SELECT * FROM goals ORDER BY deadline, id").fetchall()
