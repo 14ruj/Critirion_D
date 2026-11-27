@@ -19,3 +19,16 @@ def parse_date(raw):
         return date.fromisoformat(raw)
     except (ValueError, TypeError):
         raise ValueError("Enter a valid date")
+
+
+def contribution_months(today, deadline):
+    if deadline < today:
+        raise ValueError("Deadline cannot be in the past")
+    return (deadline.year - today.year) * 12 + deadline.month - today.month + 1
+
+
+def simple_plan(goal, today):
+    deadline = parse_date(goal["deadline"])
+    months = contribution_months(today, deadline)
+    required = (goal["target_cents"] + months - 1) // months
+    return {"months": months, "required_cents": required}
