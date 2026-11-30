@@ -91,3 +91,23 @@ def add_goal(name, target_cents, deadline, created_on, db_path=DEFAULT_DB):
 def get_goals(db_path=DEFAULT_DB):
     with connect(db_path) as conn:
         return conn.execute("SELECT * FROM goals ORDER BY deadline, id").fetchall()
+
+
+def setup_contributions(db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS contributions (
+                id INTEGER PRIMARY KEY,
+                goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+                amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+                entry_date TEXT NOT NULL
+            );
+        """)
+
+
+def add_contribution(goal_id, amount_cents, entry_date, db_path=DEFAULT_DB):
+    with connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO contributions (goal_id, amount_cents, entry_date) VALUES (?, ?, ?)",
+            (goal_id, amount_cents, entry_date)
+        )
