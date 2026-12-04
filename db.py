@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 DEFAULT_DB = Path(__file__).with_name("budget.sqlite3")
@@ -11,8 +12,18 @@ def connect(db_path=DEFAULT_DB):
     return conn
 
 
+@contextmanager
+def session(db_path=DEFAULT_DB):
+    conn = connect(db_path)
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
 def setup(db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS categories (
                 id INTEGER PRIMARY KEY,
@@ -52,17 +63,17 @@ def setup(db_path=DEFAULT_DB):
 
 
 def get_categories(db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         return conn.execute("SELECT * FROM categories ORDER BY kind DESC, name").fetchall()
 
 
 def get_category(category_id, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         return conn.execute("SELECT * FROM categories WHERE id = ?", (category_id,)).fetchone()
 
 
 def add_transaction(category_id, amount_cents, entry_date, note, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         conn.execute(
             "INSERT INTO transactions (category_id, amount_cents, entry_date, note) VALUES (?, ?, ?, ?)",
             (category_id, amount_cents, entry_date, note)
@@ -70,7 +81,7 @@ def add_transaction(category_id, amount_cents, entry_date, note, db_path=DEFAULT
 
 
 def recent_transactions(db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         return conn.execute("""
             SELECT t.id, t.entry_date, t.amount_cents, t.note, c.name AS category, c.kind
             FROM transactions t JOIN categories c ON c.id = t.category_id
@@ -79,7 +90,7 @@ def recent_transactions(db_path=DEFAULT_DB):
 
 
 def add_goal(name, target_cents, deadline, created_on, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         cur = conn.execute(
             "INSERT INTO goals (name, target_cents, deadline, created_on) VALUES (?, ?, ?, ?)",
             (name, target_cents, deadline, created_on)
@@ -88,7 +99,7 @@ def add_goal(name, target_cents, deadline, created_on, db_path=DEFAULT_DB):
 
 
 def get_goals(db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         return conn.execute("""
             SELECT g.id, g.name, g.target_cents, g.deadline, g.created_on,
                    COALESCE(SUM(c.amount_cents), 0) AS saved_cents
@@ -98,12 +109,12 @@ def get_goals(db_path=DEFAULT_DB):
 
 
 def get_goal(goal_id, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         return conn.execute("SELECT id FROM goals WHERE id = ?", (goal_id,)).fetchone()
 
 
 def add_contribution(goal_id, amount_cents, entry_date, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         conn.execute(
             "INSERT INTO contributions (goal_id, amount_cents, entry_date) VALUES (?, ?, ?)",
             (goal_id, amount_cents, entry_date)
@@ -111,7 +122,7 @@ def add_contribution(goal_id, amount_cents, entry_date, db_path=DEFAULT_DB):
 
 
 def month_totals(month, db_path=DEFAULT_DB):
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         totals = conn.execute("""
             SELECT c.kind, COALESCE(SUM(t.amount_cents), 0) AS amount
             FROM transactions t JOIN categories c ON c.id = t.category_id
@@ -124,7 +135,7 @@ def month_totals(month, db_path=DEFAULT_DB):
 
 def recent_months(today, db_path=DEFAULT_DB):
     current = today.strftime("%Y-%m")
-    with connect(db_path) as conn:
+    with session(db_path) as conn:
         rows = conn.execute("""
             SELECT substr(t.entry_date, 1, 7) AS month,
                 SUM(CASE WHEN c.kind = 'income' THEN t.amount_cents ELSE 0 END) AS income,
@@ -134,5 +145,18 @@ def recent_months(today, db_path=DEFAULT_DB):
             GROUP BY substr(t.entry_date, 1, 7)
             ORDER BY month DESC LIMIT 3
         """, (current,)).fetchall()
+    if not rows:
+        # A new user can get a first estimate from the current month.
+        with session(db_path) as conn:
+            fallback = conn.execute("""
+                SELECT substr(t.entry_date, 1, 7) AS month,
+                    SUM(CASE WHEN c.kind = 'income' THEN t.amount_cents ELSE 0 END) AS income,
+                    SUM(CASE WHEN c.kind = 'expense' THEN t.amount_cents ELSE 0 END) AS expense
+                FROM transactions t JOIN categories c ON c.id = t.category_id
+                WHERE substr(t.entry_date, 1, 7) = ?
+                GROUP BY substr(t.entry_date, 1, 7)
+            """, (current,)).fetchone()
+        if fallback:
+            return [fallback]
     # Put the oldest month first so the most recent month gets the biggest weight.
     return list(reversed(rows))

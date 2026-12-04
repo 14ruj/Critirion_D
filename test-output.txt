@@ -1,0 +1,20 @@
+test_full_ui_to_sqlite_to_plan (test_http.HttpTests.test_full_ui_to_sqlite_to_plan) ... ok
+test_invalid_forms_do_not_save (test_http.HttpTests.test_invalid_forms_do_not_save) ... ok
+test_web_page_loads (test_http.HttpTests.test_web_page_loads) ... ok
+test_xss_user_text_is_escaped (test_http.HttpTests.test_xss_user_text_is_escaped) ... ok
+test_amount_to_cents (test_planner.PlannerTests.test_amount_to_cents) ... ok
+test_current_month_fallback (test_planner.PlannerTests.test_current_month_fallback) ... ok
+test_date_validation (test_planner.PlannerTests.test_date_validation) ... ok
+test_goal_completed (test_planner.PlannerTests.test_goal_completed) ... ok
+test_invalid_amounts (test_planner.PlannerTests.test_invalid_amounts) ... ok
+test_month_count (test_planner.PlannerTests.test_month_count) ... ok
+test_recent_month_has_more_weight (test_planner.PlannerTests.test_recent_month_has_more_weight) ... ok
+test_required_monthly_amount_and_contributions (test_planner.PlannerTests.test_required_monthly_amount_and_contributions) ... ok
+test_savings_contribution_persists (test_planner.PlannerTests.test_savings_contribution_persists) ... ok
+test_shortfall_and_no_history (test_planner.PlannerTests.test_shortfall_and_no_history) ... ok
+test_transaction_persistence_and_multi_table_join (test_planner.PlannerTests.test_transaction_persistence_and_multi_table_join) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.256s
+
+OK
